@@ -1,6 +1,7 @@
 // Headless test: compressor behaviour vs the published 1176 specs, presets, A/B, undo, state.
 // Run with MIDCOMP_CALIBRATE=1 to print the Input/Output dial positions that hit each preset's target.
 #include "PluginProcessor.h"
+#include "Crayon.h"
 #include <cstdio>
 
 static int failures = 0;
@@ -450,12 +451,29 @@ int main()
         CHECK ((int) getParam (*s2, "ratio") == mc::R8 && std::abs (getParam (*s2, "input") - 7.7f) < 0.02f);
     }
 
+    // 14b. every crayon rectangle outline must be a single closed sub-path (Direct2D fills multi-edge paths as nothing)
+    {
+        auto subPaths = [] (const juce::Path& path)
+        {
+            int count = 0;
+            for (juce::Path::Iterator it (path); it.next();)
+                if (it.elementType == juce::Path::Iterator::startNewSubPath) ++count;
+            return count;
+        };
+        const auto r = crayon::wobblyRect ({ 10.0f, 10.0f, 200.0f, 120.0f }, 5, 2.0f);
+        CHECK (subPaths (r) == 1);
+        CHECK (subPaths (crayon::wobblyEllipse ({ 0.0f, 0.0f, 50.0f, 50.0f }, 3)) == 1);
+        juce::Image img (juce::Image::ARGB, 240, 160, true);
+        { juce::Graphics g (img); g.setColour (juce::Colours::red); g.fillPath (r); }
+        CHECK (img.getPixelAt (110, 70).getRed() > 200);           // the middle of the shape really is filled
+    }
+
     // 15. editor constructs (+ optional snapshot of the faceplate with the needle in motion)
     {
         auto p = make();
         p->loadPresetByIndex (1);
         std::unique_ptr<juce::AudioProcessorEditor> ed (p->createEditor());
-        CHECK (ed != nullptr && ed->getWidth() == 920);
+        CHECK (ed != nullptr && ed->getWidth() == 1040);
         if (auto* path = std::getenv ("MIDCOMP_SNAPSHOT"))
         {
             setParam (*p, "input", 6.5f);

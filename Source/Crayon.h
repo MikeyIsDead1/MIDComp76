@@ -36,7 +36,8 @@ inline juce::Path wobblyEllipse (juce::Rectangle<float> r, int seed, float wob =
     return p;
 }
 
-inline juce::Path wobblyLine (P a, P b, int seed, float wob = 1.6f)
+/** the jittered points along a hand-drawn straight line, from a to b inclusive */
+inline std::vector<P> wobblyPoints (P a, P b, int seed, float wob)
 {
     juce::Random rnd (seed);
     const float len = a.getDistanceFrom (b);
@@ -45,24 +46,46 @@ inline juce::Path wobblyLine (P a, P b, int seed, float wob = 1.6f)
     const P nrm (-d.y, d.x);
     const float nl = juce::jmax (0.001f, std::sqrt (nrm.x * nrm.x + nrm.y * nrm.y));
 
-    juce::Path p;
-    p.startNewSubPath (a);
+    std::vector<P> pts;
+    pts.push_back (a);
     for (int k = 1; k <= n; ++k)
     {
         P q = a + d * (float) k;
         if (k < n) q += (nrm / nl) * ((rnd.nextFloat() - 0.5f) * wob * 2.0f);
-        p.lineTo (q);
+        pts.push_back (q);
     }
+    return pts;
+}
+
+inline juce::Path wobblyLine (P a, P b, int seed, float wob = 1.6f)
+{
+    const auto pts = wobblyPoints (a, b, seed, wob);
+    juce::Path p;
+    p.startNewSubPath (pts.front());
+    for (size_t i = 1; i < pts.size(); ++i) p.lineTo (pts[i]);
     return p;
 }
 
+/** ONE closed outline (a single sub-path). Four separate edge sub-paths look the same when stroked, but a strict
+    renderer (Direct2D on Windows) fills them as zero-area shapes, so fills and clip regions silently vanish. */
 inline juce::Path wobblyRect (juce::Rectangle<float> r, int seed, float wob = 1.5f)
 {
     juce::Path p;
-    p.addPath (wobblyLine (r.getTopLeft(), r.getTopRight(), seed, wob));
-    p.addPath (wobblyLine (r.getTopRight(), r.getBottomRight(), seed + 1, wob));
-    p.addPath (wobblyLine (r.getBottomRight(), r.getBottomLeft(), seed + 2, wob));
-    p.addPath (wobblyLine (r.getBottomLeft(), r.getTopLeft(), seed + 3, wob));
+    bool first = true;
+    auto edge = [&] (P a, P b, int s)
+    {
+        const auto pts = wobblyPoints (a, b, s, wob);
+        for (size_t i = first ? 0 : 1; i < pts.size(); ++i)
+        {
+            if (first) { p.startNewSubPath (pts[i]); first = false; }
+            else       p.lineTo (pts[i]);
+        }
+    };
+    edge (r.getTopLeft(), r.getTopRight(), seed);
+    edge (r.getTopRight(), r.getBottomRight(), seed + 1);
+    edge (r.getBottomRight(), r.getBottomLeft(), seed + 2);
+    edge (r.getBottomLeft(), r.getTopLeft(), seed + 3);
+    p.closeSubPath();
     return p;
 }
 

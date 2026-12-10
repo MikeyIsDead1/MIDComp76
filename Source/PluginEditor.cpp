@@ -96,7 +96,7 @@ MIDCompEditor::MIDCompEditor (MIDCompProcessor& p)
 
     proc.addChangeListener (this);
     refresh();
-    setSize (920, 470);
+    setSize (1040, 440);
     startTimerHz (30);
 }
 
@@ -109,24 +109,29 @@ MIDCompEditor::~MIDCompEditor()
 
 void MIDCompEditor::resized()
 {
+    const int W = getWidth();
     const int y = 6, h = 34;
     undoBtn.setBounds (66, y, 40, h);   redoBtn.setBounds (108, y, 40, h);
     prevBtn.setBounds (152, y, 40, h);  nextBtn.setBounds (194, y, 40, h);
     abBtn.setBounds (244, y, 72, h);    setupBtn.setBounds (320, y, 84, h);
-    saveBtn.setBounds (408, y, 56, h);  menuBtn.setBounds (862, y, 50, h);
-    presetBar.setBounds (8, 46, 904, 38);
+    saveBtn.setBounds (408, y, 56, h);  menuBtn.setBounds (W - 58, y, 50, h);
+    presetBar.setBounds (8, 46, W - 16, 38);
 
-    inputKnob.setBounds   (14, 104, 164, 222);
-    ratio20.setBounds (188, 122, 62, 42);   ratio12.setBounds (188, 166, 62, 42);
-    ratio8.setBounds  (188, 210, 62, 42);   ratio4.setBounds  (188, 254, 62, 42);
-    ratioAll.setBounds (188, 298, 62, 34);
-    vu.setBounds (258, 108, 332, 224);
-    meterGR.setBounds  (598, 122, 62, 42);  meter8.setBounds (598, 166, 62, 42);
-    meter4.setBounds   (598, 210, 62, 42);  meterOff.setBounds (598, 254, 62, 42);
-    attackKnob.setBounds  (668, 102, 106, 150);
-    releaseKnob.setBounds (668, 254, 106, 150);
-    outputKnob.setBounds  (778, 104, 128, 222);
-    powerBtn.setBounds (24, 428, 140, 34);
+    // Everything on the faceplate is centred on this line (the middle of the panel, below its stripe)
+    const int cy = 244;
+    auto centred = [cy] (int x, int w, int contentH) { return juce::Rectangle<int> (x, cy - contentH / 2, w, contentH); };
+
+    inputKnob.setBounds   (centred (20, 170, 218));
+    ratio20.setBounds (200, 150, 62, 42);   ratio12.setBounds (200, 196, 62, 42);
+    ratio8.setBounds  (200, 242, 62, 42);   ratio4.setBounds  (200, 288, 62, 42);
+    ratioAll.setBounds (200, 336, 62, 34);
+    vu.setBounds (centred (272, 320, 232));
+    meterGR.setBounds  (602, 150, 62, 42);  meter8.setBounds (602, 196, 62, 42);
+    meter4.setBounds   (602, 242, 62, 42);  meterOff.setBounds (602, 288, 62, 42);
+    attackKnob.setBounds  (centred (682, 104, 152));
+    releaseKnob.setBounds (centred (788, 104, 152));
+    outputKnob.setBounds  (centred (896, 128, 176));
+    powerBtn.setBounds (24, 398, 140, 34);
 }
 
 void MIDCompEditor::paint (juce::Graphics& g)
@@ -145,7 +150,8 @@ void MIDCompEditor::paint (juce::Graphics& g)
     wonkyText (g, "MID", 33.0f, 12.0f, 22.0f, paper, 21, true);
 
     // the faceplate: a blue-stripe style panel
-    const auto panel = juce::Rectangle<float> (8.0f, 92.0f, 904.0f, 332.0f);
+    const int W = getWidth();
+    const auto panel = juce::Rectangle<float> (8.0f, 92.0f, (float) W - 16.0f, 300.0f);
     auto pp = wobblyRect (panel, 61, 2.0f);
     g.setColour (juce::Colour (0xffcfe0f2));
     g.fillPath (pp);
@@ -156,24 +162,23 @@ void MIDCompEditor::paint (juce::Graphics& g)
     scribble (g, stripe, ink, 2.0f);
     scribble (g, pp, ink, 4.0f);
 
-    for (auto sc : { P (24.0f, 112.0f), P (896.0f, 112.0f), P (24.0f, 408.0f), P (896.0f, 408.0f) })   // screws
+    for (auto sc : { P (24.0f, 112.0f), P ((float) W - 24.0f, 112.0f), P (24.0f, 376.0f), P ((float) W - 24.0f, 376.0f) })   // screws
     {
-        auto s = wobblyEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (sc), seedOf (&sc) + (int) sc.x, 0.6f);
+        auto s = wobblyEllipse (juce::Rectangle<float> (14.0f, 14.0f).withCentre (sc), (int) sc.x + (int) sc.y, 0.6f);
         g.setColour (paper); g.fillPath (s); scribble (g, s, ink, 2.0f);
         scribble (g, wobblyLine ({ sc.x - 4.0f, sc.y + 3.0f }, { sc.x + 4.0f, sc.y - 3.0f }, (int) sc.y, 0.3f), ink, 1.8f);
     }
 
-    wonkyText (g, "RATIO", 219.0f, 98.0f, 20.0f, ink, 71, true);
-    wonkyText (g, "METER", 629.0f, 98.0f, 20.0f, ink, 72, true);
-    scribble (g, wobblyLine ({ 254.0f, 118.0f }, { 254.0f, 400.0f }, 73), ink.withAlpha (0.3f), 2.0f);
-    scribble (g, wobblyLine ({ 664.0f, 118.0f }, { 664.0f, 400.0f }, 74), ink.withAlpha (0.3f), 2.0f);
-    scribble (g, wobblyLine ({ 776.0f, 118.0f }, { 776.0f, 400.0f }, 75), ink.withAlpha (0.3f), 2.0f);
+    wonkyText (g, "RATIO", 231.0f, 118.0f, 20.0f, ink, 71, true);
+    wonkyText (g, "METER", 633.0f, 118.0f, 20.0f, ink, 72, true);
+    for (float x : { 268.0f, 672.0f, 890.0f })
+        scribble (g, wobblyLine ({ x, 126.0f }, { x, 362.0f }, (int) x), ink.withAlpha (0.3f), 2.0f);
 
     // footer
-    wonkyText (g, "MIDComp76", 760.0f, 424.0f, 34.0f, juce::Colour (0xffd8281c), 81, true);
+    wonkyText (g, "MIDComp76", (float) W - 180.0f, 388.0f, 34.0f, juce::Colour (0xffd8281c), 81, true);
     g.setColour (ink.withAlpha (0.65f));
     g.setFont (font (14.0f, false));
-    g.drawText ("peak limiter / compressor", 604, 450, 304, 18, juce::Justification::centredRight);
+    g.drawText ("peak limiter / compressor", W - 330, 420, 316, 18, juce::Justification::centredRight);
 }
 
 void MIDCompEditor::refresh()
